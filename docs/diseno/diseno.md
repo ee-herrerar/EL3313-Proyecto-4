@@ -149,12 +149,15 @@ Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
 -Interconexión AXI4-Lite ( Bus de comunicaciones)
 
 **Objetivo**: enrutar las lecturas y escrituras del procesador hacia los periféricos. 
+
 **Entradas/Salidas**: Canales AW, W, B, AR, R.
 
 -AXI Timer (Periférico de temporización.) 
 
 **Objetivo**: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. 
+
 **Entrada**: Reloj. 
+
 **Salida**: Interrupción al procesador.
 
 -PWM (Periférico personalizado)
@@ -164,7 +167,9 @@ Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
 -XADC
 
 **Objetivo**: Digitalizar la corriente. 
+
 **Entrada**: pwm_trigger_o (sincronización) y señal analógica del sensor. 
+
 **Salida**: Muestra digital.
 
 -GPIO y UART
