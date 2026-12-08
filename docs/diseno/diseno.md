@@ -81,13 +81,13 @@ La arquitectura permite desarrollar y verificar los módulos individualmente y l
 
 ![Diagrama general del sistema, nivel 1](figuras/DN1.svg)
 
-Objetivo: Establecer el alcance del sistema, mostrando la relación general entre el entorno físico (etapa de potencia y usuario) y la solución digital (FPGA) a implementar.
+**Objetivo**: Establecer el alcance del sistema, mostrando la relación general entre el entorno físico (etapa de potencia y usuario) y la solución digital (FPGA) a implementar.
 
-Entradas: Alimentación DC (VDC), señal de referencia (50 Hz), mandos de usuario (botones), CLK (reloj base) y RST (reset).
+**Entradas**: Alimentación DC (VDC), señal de referencia (50 Hz), mandos de usuario (botones), CLK (reloj base) y RST (reset).
 
-Salidas: Corriente inyectada en la carga i(t), datos seriales hacia la PC e indicadores de estado.
+**Salidas**: Corriente inyectada en la carga i(t), datos seriales hacia la PC e indicadores de estado.
 
-Explicación general: El sistema implementa un lazo de control cerrado. El bloque central "Sistema de control de corriente" recibe la referencia y los mandos, procesa la información y genera las señales de actuación para sintetizar la corriente deseada, midiendo constantemente el resultado para corregir errores
+**Explicación general**: El sistema implementa un lazo de control cerrado. El bloque central "Sistema de control de corriente" recibe la referencia y los mandos, procesa la información y genera las señales de actuación para sintetizar la corriente deseada, midiendo constantemente el resultado para corregir errores
 
 ##### 3.3.1.2. Nivel 2
 
@@ -95,43 +95,43 @@ Explicación general: El sistema implementa un lazo de control cerrado. El bloqu
 
 Control Digital (MicroBlaze V):
 
-Objetivo: Ejecutar el algoritmo de control PR y administrar los periféricos del sistema.
+**Objetivo**: Ejecutar el algoritmo de control PR y administrar los periféricos del sistema.
 
-Entradas: Referencia, CLK, RST, Corriente medida (a través de la interfaz).
+**Entradas**: Referencia, CLK, RST, Corriente medida (a través de la interfaz).
 
-Salidas: Señales PWM, datos para interfaz de usuario.
+**Salidas**: Señales PWM, datos para interfaz de usuario.
 
-Explicación general: Es el cerebro del sistema. Transforma la referencia y la medición en una orden de modulación.
+**Explicación general**: Es el cerebro del sistema. Transforma la referencia y la medición en una orden de modulación.
 
  Interfaz de usuario:
 
-Objetivo: Permitir la comunicación entre el operador (PC/Botones) y el sistema de control.
+**Objetivo**: Permitir la comunicación entre el operador (PC/Botones) y el sistema de control.
 
-Entradas: Mandos, datos de control digital.
+**Entradas**: Mandos, datos de control digital.
 
-Salidas: Datos a PC, señales hacia el control digital.
+**Salidas**: Datos a PC, señales hacia el control digital.
 
-Explicación general: Aísla la lógica de control de los periféricos de comunicación, permitiendo diagnóstico y exportación de datos.
+**Explicación general**: Aísla la lógica de control de los periféricos de comunicación, permitiendo diagnóstico y exportación de datos.
 
 Accionamiento y puente H:
 
-Objetivo: Amplificar las señales lógicas PWM para manejar la potencia del inversor monofásico.
+**Objetivo**: Amplificar las señales lógicas PWM para manejar la potencia del inversor monofásico.
 
-Entradas: Señales PWM, VDC.
+**Entradas**: Señales PWM, VDC.
 
-Salidas: Tensión modulada hacia la carga RL.
+**Salidas**: Tensión modulada hacia la carga RL.
 
-Explicación general: Convierte la señal digital de baja potencia en conmutación de potencia (12-24V).
+**Explicación general**: Convierte la señal digital de baja potencia en conmutación de potencia (12-24V).
 
 Sensor de corriente y Carga RL
 
-Objetivo: Servir de planta física y captar la variable controlada.
+**Objetivo**: Servir de planta física y captar la variable controlada.
 
-Entradas: Tensión del puente H.
+**Entradas**: Tensión del puente H.
 
-Salidas: Corriente medida (retroalimentación).
+**Salidas**: Corriente medida (retroalimentación).
 
-Explicación general: Cierra el lazo de control; convierte la corriente en una señal de tensión medible.
+**Explicación general**: Cierra el lazo de control; convierte la corriente en una señal de tensión medible.
 
 
 ##### 3.3.1.3. Nivel 3
@@ -148,30 +148,30 @@ Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
 
 -Interconexión AXI4-Lite ( Bus de comunicaciones)
 
-Objetivo: enrutar las lecturas y escrituras del procesador hacia los periféricos. 
-Entradas/Salidas: Canales AW, W, B, AR, R.
+**Objetivo**: enrutar las lecturas y escrituras del procesador hacia los periféricos. 
+**Entradas/Salidas**: Canales AW, W, B, AR, R.
 
 -AXI Timer (Periférico de temporización.) 
 
-Objetivo: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. 
-Entrada: Reloj. 
-Salida: Interrupción al procesador.
+**Objetivo**: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. 
+**Entrada**: Reloj. 
+**Salida**: Interrupción al procesador.
 
 -PWM (Periférico personalizado)
 
-Objetivo: Generar señales de compuerta con tiempo muerto. Entrada: ref_q por AXI. Salida: 4 señales de gate hacia el puente H.
+**Objetivo**: Generar señales de compuerta con tiempo muerto. Entrada: ref_q por AXI. Salida: 4 señales de gate hacia el puente H.
 
 -XADC
 
-Objetivo: Digitalizar la corriente. 
-Entrada: pwm_trigger_o (sincronización) y señal analógica del sensor. 
-Salida: Muestra digital.
+**Objetivo**: Digitalizar la corriente. 
+**Entrada**: pwm_trigger_o (sincronización) y señal analógica del sensor. 
+**Salida**: Muestra digital.
 
 -GPIO y UART
 
-Objetivo: Interfaz de usuario. GPIO lee botones; UART transmite datos a la PC.
+**Objetivo**: Interfaz de usuario. GPIO lee botones; UART transmite datos a la PC.
 
--Explicación del sistema conjunto: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
+--**Explicación del sistema conjunto**: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
 
 
 ##### 3.3.1.4. Nivel 4: arquitectura digital y etapa de potencia
