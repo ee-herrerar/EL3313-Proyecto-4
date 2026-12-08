@@ -82,8 +82,11 @@ La arquitectura permite desarrollar y verificar los módulos individualmente y l
 ![Diagrama general del sistema, nivel 1](figuras/DN1.svg)
 
 Objetivo: Establecer el alcance del sistema, mostrando la relación general entre el entorno físico (etapa de potencia y usuario) y la solución digital (FPGA) a implementar.
+
 Entradas: Alimentación DC (VDC), señal de referencia (50 Hz), mandos de usuario (botones), CLK (reloj base) y RST (reset).
+
 Salidas: Corriente inyectada en la carga i(t), datos seriales hacia la PC e indicadores de estado.
+
 Explicación general: El sistema implementa un lazo de control cerrado. El bloque central "Sistema de control de corriente" recibe la referencia y los mandos, procesa la información y genera las señales de actuación para sintetizar la corriente deseada, midiendo constantemente el resultado para corregir errores
 
 ##### 3.3.1.2. Nivel 2
