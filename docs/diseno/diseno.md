@@ -81,109 +81,110 @@ La arquitectura permite desarrollar y verificar los módulos individualmente y l
 
 ![Diagrama general del sistema, nivel 1](figuras/DN1.svg)
 
-**Objetivo**: Establecer el alcance del sistema, mostrando la relación general entre el entorno físico (etapa de potencia y usuario) y la solución digital (FPGA) a implementar.
+**Etapa 1: Alcance del sistema**
 
-**Entradas**: Alimentación DC (VDC), señal de referencia (50 Hz), mandos de usuario (botones), CLK (reloj base) y RST (reset).
+- **Objetivo**: Establecer el alcance del sistema, mostrando la relación general entre el entorno físico (etapa de potencia y usuario) y la solución digital (FPGA) a implementar.
+- **Entradas**: Alimentación DC (VDC), señal de referencia (50 Hz), mandos de usuario (botones), CLK (reloj base) y RST (reset).
+- **Salidas**: Corriente inyectada en la carga i(t), datos seriales hacia la PC e indicadores de estado.
+- **Explicación general**: El sistema implementa un lazo de control cerrado. El bloque central "Sistema de control de corriente" recibe la referencia y los mandos, procesa la información y genera las señales de actuación para sintetizar la corriente deseada, midiendo constantemente el resultado para corregir errores
 
-**Salidas**: Corriente inyectada en la carga i(t), datos seriales hacia la PC e indicadores de estado.
-
-**Explicación general**: El sistema implementa un lazo de control cerrado. El bloque central "Sistema de control de corriente" recibe la referencia y los mandos, procesa la información y genera las señales de actuación para sintetizar la corriente deseada, midiendo constantemente el resultado para corregir errores
 
 ##### 3.3.1.2. Nivel 2
 
 ![Diagrama general del sistema, nivel 2](figuras/DN2.svg)
 
-Control Digital (MicroBlaze V):
+**Etapa 1: Control Digital (MicroBlaze V)**
 
-**Objetivo**: Ejecutar el algoritmo de control PR y administrar los periféricos del sistema.
+- **Objetivo**: Ejecutar el algoritmo de control PR y administrar los periféricos del sistema.
+- **Entradas**: Referencia, CLK, RST, Corriente medida (a través de la interfaz).
+- **Salidas**: Señales PWM, datos para interfaz de usuario.
+- **Explicación general**: Es el cerebro del sistema. Transforma la referencia y la medición en una orden de modulación.
 
-**Entradas**: Referencia, CLK, RST, Corriente medida (a través de la interfaz).
+**Etapa 2: Interfaz de usuario**
 
-**Salidas**: Señales PWM, datos para interfaz de usuario.
+- **Objetivo**: Permitir la comunicación entre el operador (PC/Botones) y el sistema de control.
+- **Entradas**: Mandos, datos de control digital.
+- **Salidas**: Datos a PC, señales hacia el control digital.
+- **Explicación general**: Aísla la lógica de control de los periféricos de comunicación, permitiendo diagnóstico y exportación de datos.
 
-**Explicación general**: Es el cerebro del sistema. Transforma la referencia y la medición en una orden de modulación.
+**Etapa 3: Accionamiento y puente H**
 
- Interfaz de usuario:
+- **Objetivo**: Amplificar las señales lógicas PWM para manejar la potencia del inversor monofásico.
+- **Entradas**: Señales PWM, VDC.
+- **Salidas**: Tensión modulada hacia la carga RL.
+- **Explicación general**: Convierte la señal digital de baja potencia en conmutación de potencia (12-24V).
 
-**Objetivo**: Permitir la comunicación entre el operador (PC/Botones) y el sistema de control.
+**Etapa 4: Sensor de corriente y Carga RL**
 
-**Entradas**: Mandos, datos de control digital.
-
-**Salidas**: Datos a PC, señales hacia el control digital.
-
-**Explicación general**: Aísla la lógica de control de los periféricos de comunicación, permitiendo diagnóstico y exportación de datos.
-
-Accionamiento y puente H:
-
-**Objetivo**: Amplificar las señales lógicas PWM para manejar la potencia del inversor monofásico.
-
-**Entradas**: Señales PWM, VDC.
-
-**Salidas**: Tensión modulada hacia la carga RL.
-
-**Explicación general**: Convierte la señal digital de baja potencia en conmutación de potencia (12-24V).
-
-Sensor de corriente y Carga RL
-
-**Objetivo**: Servir de planta física y captar la variable controlada.
-
-**Entradas**: Tensión del puente H.
-
-**Salidas**: Corriente medida (retroalimentación).
-
-**Explicación general**: Cierra el lazo de control; convierte la corriente en una señal de tensión medible.
+- **Objetivo**: Servir de planta física y captar la variable controlada.
+- **Entradas**: Tensión del puente H.
+- **Salidas**: Corriente medida (retroalimentación).
+- **Explicación general**: Cierra el lazo de control; convierte la corriente en una señal de tensión medible.
 
 
 ##### 3.3.1.3. Nivel 3
 
 ![Diagrama general del sistema, nivel 3](figuras/DN3.svg)
 
+**Etapa 1: Arquitectura interna**
 
-A continuacion se detalla la arquitectura interna del sistema embebido, mostrando los bloques funcionales interconectados por el bus AXI4-Lite.
+- **Descripción**: A continuacion se detalla la arquitectura interna del sistema embebido, mostrando los bloques funcionales interconectados por el bus AXI4-Lite.
 
--MicroBlaze Control PR (Procesador soft-core (100 MHz))
+**Etapa 2: MicroBlaze Control PR (Procesador soft-core (100 MHz))**
 
-Su objetivo es ejecutar el código C del controlador. 
-Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
+- **Objetivo**: ejecutar el código C del controlador.
+- **Entradas**: Recibe la corriente medida vía XADC.
+- **Salidas**: escribe la referencia en el PWM.
 
--Interconexión AXI4-Lite ( Bus de comunicaciones)
+**Etapa 3: Interconexión AXI4-Lite (Bus de comunicaciones)**
 
-**Objetivo**: enrutar las lecturas y escrituras del procesador hacia los periféricos. 
+- **Objetivo**: enrutar las lecturas y escrituras del procesador hacia los periféricos.
+- **Entradas/Salidas**: Canales AW, W, B, AR, R.
 
-**Entradas/Salidas**: Canales AW, W, B, AR, R.
+**Etapa 4: AXI Timer (Periférico de temporización)**
 
--AXI Timer (Periférico de temporización.) 
+- **Objetivo**: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control.
+- **Entrada**: Reloj.
+- **Salida**: Interrupción al procesador.
 
-**Objetivo**: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. 
+**Etapa 5: PWM (Periférico personalizado)**
 
-**Entrada**: Reloj. 
+- **Objetivo**: Generar señales de compuerta con tiempo muerto.
+- **Entrada**: ref_q por AXI.
+- **Salida**: 4 señales de gate hacia el puente H.
 
-**Salida**: Interrupción al procesador.
+**Etapa 6: XADC**
 
--PWM (Periférico personalizado)
+- **Objetivo**: Digitalizar la corriente.
+- **Entrada**: pwm_trigger_o (sincronización) y señal analógica del sensor.
+- **Salida**: Muestra digital.
 
-**Objetivo**: Generar señales de compuerta con tiempo muerto. Entrada: ref_q por AXI. Salida: 4 señales de gate hacia el puente H.
+**Etapa 7: GPIO y UART**
 
--XADC
+- **Objetivo**: Interfaz de usuario.
+- **Entradas/Salidas**: GPIO lee botones; UART transmite datos a la PC.
 
-**Objetivo**: Digitalizar la corriente. 
-
-**Entrada**: pwm_trigger_o (sincronización) y señal analógica del sensor. 
-
-**Salida**: Muestra digital.
-
--GPIO y UART
-
-**Objetivo**: Interfaz de usuario. GPIO lee botones; UART transmite datos a la PC.
-
---**Explicación del sistema conjunto**: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
+**Secuencia del sistema conjunto**: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
 
 
 ##### 3.3.1.4. Nivel 4: arquitectura digital y etapa de potencia
 
 ![Diagrama general del sistema, nivel 4](figuras/DN4.svg)
 
-DN4 desglosa el bloque de control digital y muestra su relación con los elementos externos. MicroBlaze V accede a la memoria y a los periféricos por sus buses correspondientes; AXI UART Lite comunica el sistema con la computadora; el PWM proporcionará las señales de actuación; y la medición de corriente se plantea mediante el XADC. La figura representa la arquitectura funcional propuesta, no todas las conexiones ni el estado de integración actual en Vivado. En el Block Design disponible están MicroBlaze V, la memoria, AXI Timer, AXI Interrupt Controller, XADC y AXI UART Lite; el AXI GPIO y el periférico PWM personalizado aún no aparecen integrados allí. Tampoco se muestra en DN4 el controlador de interrupciones ni se ha establecido en el Block Design la conexión de `pwm_trigger_o` al disparo del XADC.
+**Etapa 1: Bloque de control digital y elementos externos**
+
+DN4 desglosa el bloque de control digital y muestra su relación con los elementos externos.
+
+**Etapa 2: Comunicación y actuación**
+
+- MicroBlaze V accede a la memoria y a los periféricos por sus buses correspondientes.
+- AXI UART Lite comunica el sistema con la computadora.
+- El PWM proporcionará las señales de actuación.
+- La medición de corriente se plantea mediante el XADC.
+
+**Etapa 3: Estado de la arquitectura**
+
+La figura representa la arquitectura funcional propuesta, no todas las conexiones ni el estado de integración actual en Vivado. En el Block Design disponible están MicroBlaze V, la memoria, AXI Timer, AXI Interrupt Controller, XADC y AXI UART Lite; el AXI GPIO y el periférico PWM personalizado aún no aparecen integrados allí. Tampoco se muestra en DN4 el controlador de interrupciones ni se ha establecido en el Block Design la conexión de `pwm_trigger_o` al disparo del XADC.
 
 #### 3.3.2. Arquitectura general del sistema digital
 
