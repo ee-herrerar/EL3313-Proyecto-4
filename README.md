@@ -158,11 +158,12 @@ Versiones del periférico PWM
 El repositorio conserva dos versiones del módulo pwm_axi_lite.sv:
 - archivos-vivado/pwm/pwm_axi_lite.sv: versión utilizada para la simulación inicial y las pruebas a 10, 12,5 y 20 kHz.
 - ip_repo/pwm_axi_lite/pwm_axi_lite.sv: versión empaquetada e integrada en el Block Design, con frecuencias de 10, 12,5 y 40 kHz.
-Selector	Versión de simulación	IP integrada
-00	10 kHz	10 kHz
-01	12,5 kHz	12,5 kHz
-10	20 kHz	40 kHz
 
+| Selector | Versión de simulación | IP integrada | 
+|---|---|---|
+| 00	| 10 kHz | 10 kHz | 
+| 01 | 12,5 kHz | 12,5 kHz | 
+| 10 | 20 kHz | 40 kHz | 
 
 El testbench incluido corresponde a la versión inicial. Por lo tanto, sus resultados a 20 kHz no constituyen una validación directa de la configuración posterior a 40 kHz.
 
@@ -186,17 +187,17 @@ c=calibrar i=corriente n=estres x=detener e=exportar s=bloqueado
 
 Comandos de la interfaz UART
 Comando	Función
-c	Calibrar el offset del XADC.
-i	Consultar el código del ADC, voltaje y corriente medida.
-n	Iniciar la prueba de estrés del controlador PR.
-e	Exportar las muestras de corriente almacenadas.
-x	Detener la operación y deshabilitar el PWM.
-s	Solicitar el inicio del control en lazo cerrado. Bloqueado en la versión actual del firmware.
-1	Seleccionar una referencia de 0,2 A pico.
-2	Seleccionar una referencia de 0,5 A pico.
-3	Seleccionar una referencia de 1,0 A pico.
-m	Obtener estadísticas de 1000 lecturas del XADC.
-p	Realizar una prueba directa del PWM con referencia fija. Utilizar únicamente en condiciones seguras de prueba.
+-c	Calibrar el offset del XADC.
+-i	Consultar el código del ADC, voltaje y corriente medida.
+-n	Iniciar la prueba de estrés del controlador PR.
+-e	Exportar las muestras de corriente almacenadas.
+-x	Detener la operación y deshabilitar el PWM.
+-s	Solicitar el inicio del control en lazo cerrado. Bloqueado en la versión actual del firmware.
+-1	Seleccionar una referencia de 0,2 A pico.
+-2	Seleccionar una referencia de 0,5 A pico.
+-3	Seleccionar una referencia de 1,0 A pico.
+-m	Obtener estadísticas de 1000 lecturas del XADC.
+-p	Realizar una prueba directa del PWM con referencia fija. Utilizar únicamente en condiciones seguras de prueba.
 
 
 El software también permite exportar el contenido del búfer y detener la operación mediante los botones conectados al AXI GPIO.
@@ -206,30 +207,39 @@ La prueba de estrés se inicia mediante el comando n y permite evaluar la ejecuc
 La prueba contempla referencias de corriente de 200, 500 y 1000 mA, diez segundos de ejecución por cada amplitud, medición del tiempo de ejecución y periodicidad de las interrupciones, evaluación del controlador mediante aritmética de punto fijo y simulación de condiciones de sobrecorriente positiva y negativa.
 
 La versión actual del firmware mantiene PR_CONFIGURADO = 0, por lo que el comando s no permite iniciar el control físico en lazo cerrado.
+
+
 Parámetros del sistema
-Parámetro	Valor
-Reloj del sistema	100 MHz
-Frecuencia de referencia	50 Hz
-Amplitudes de referencia	0,2, 0,5 y 1,0 A pico
-Frecuencia nominal del controlador PR	40 kHz
-Período de muestreo	25 µs
-Ciclos de reloj por período de control	2500
-Muestras por período de referencia	800
-Frecuencia del PWM seleccionado en la IP integrada	40 kHz
-Tiempo muerto configurado en el firmware	500 ns
-Límite de corriente por software	±1500 mA
-Formato de los coeficientes del PR	Q24
-Formato de referencia del PWM	Q1.15
-Comunicación UART	115200 baudios, 8N1
+
+| Parámetro | Valor | 
+|---|---|
+| Reloj del sistema | 100 MHz  | 
+| Frecuencia de referencia | 50 Hz | 
+| Amplitudes de referencia| 0,2, 0,5 y 1,0 A pico | 
+| Frecuencia nominal del controlador PR | 40 kHz | 
+| Período de muestreo | 25 µs| 
+| Ciclos de reloj por período de control | 2500 | 
+| Muestras por período de referencia | 800 | 
+| Frecuencia del PWM seleccionado en la IP integrada | 40 kHz | 
+| Tiempo muerto configurado en el firmware  |  500 ns  | 
+| Límite de corriente por software | ±1500 mA | 
+| Formato de los coeficientes del PR | Q24 | 
+| ormato de referencia del PWM | Q1.15 | 
+| Comunicación UART  |  115200 baudios, 8N1 | 
+
+
+
 
 
 Registros del periférico PWM
 El periférico PWM se comunica con el procesador mediante cuatro registros accesibles a través de AXI4-Lite.
-Offset	Registro	Función
-0x00	CONTROL	Habilitación del PWM, selección de frecuencia y estado de operación.
-0x04	REF	Referencia de modulación con signo en formato Q1.15.
-0x08	DEADTIME	Configuración del tiempo muerto en ciclos de reloj.
-0x0C	STATUS	Estado de la entrada de falla y falla enclavada.
+
+| Offset | Registro | Función | 
+|---|---| --- | 
+| 0x00 | CONTR | Habilitación del PWM, selección de frecuencia y estado de operación. | 
+| 0x04 | REF	| Referencia de modulación con signo en formato Q1.15. | 
+| 0x0 | DEADTIME  | Configuración del tiempo muerto en ciclos de reloj. |
+| 0x0C | STATUS | Estado de la entrada de falla y falla enclavada. | 
 
 
 El acceso a estos registros se realiza mediante las funciones implementadas en software/pwm.c y las definiciones contenidas en software/pwm.h.
