@@ -141,19 +141,37 @@ Explicación general: Cierra el lazo de control; convierte la corriente en una s
 
 A continuacion se detalla la arquitectura interna del sistema embebido, mostrando los bloques funcionales interconectados por el bus AXI4-Lite.
 
-MicroBlaze Control PR: Procesador soft-core (100 MHz). Su objetivo es ejecutar el código C del controlador. Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
+-MicroBlaze Control PR (Procesador soft-core (100 MHz))
 
-Interconexión AXI4-Lite: Bus de comunicaciones. Objetivo: enrutar las lecturas y escrituras del procesador hacia los periféricos. Entradas/Salidas: Canales AW, W, B, AR, R.
+Su objetivo es ejecutar el código C del controlador. 
+Recibe la corriente medida vía XADC y escribe la referencia en el PWM.
 
-AXI Timer: Periférico de temporización. Objetivo: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. Entrada: Reloj. Salida: Interrupción al procesador.
+-Interconexión AXI4-Lite ( Bus de comunicaciones)
 
-PWM (Periférico personalizado): Objetivo: Generar señales de compuerta con tiempo muerto. Entrada: ref_q por AXI. Salida: 4 señales de gate hacia el puente H.
+Objetivo: enrutar las lecturas y escrituras del procesador hacia los periféricos. 
+Entradas/Salidas: Canales AW, W, B, AR, R.
 
-XADC: Objetivo: Digitalizar la corriente. Entrada: pwm_trigger_o (sincronización) y señal analógica del sensor. Salida: Muestra digital.
+-AXI Timer (Periférico de temporización.) 
 
-GPIO y UART: Objetivo: Interfaz de usuario. GPIO lee botones; UART transmite datos a la PC.
+Objetivo: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control. 
+Entrada: Reloj. 
+Salida: Interrupción al procesador.
 
-Explicación del sistema conjunto: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
+-PWM (Periférico personalizado)
+
+Objetivo: Generar señales de compuerta con tiempo muerto. Entrada: ref_q por AXI. Salida: 4 señales de gate hacia el puente H.
+
+-XADC
+
+Objetivo: Digitalizar la corriente. 
+Entrada: pwm_trigger_o (sincronización) y señal analógica del sensor. 
+Salida: Muestra digital.
+
+-GPIO y UART
+
+Objetivo: Interfaz de usuario. GPIO lee botones; UART transmite datos a la PC.
+
+-Explicación del sistema conjunto: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
 
 
 ##### 3.3.1.4. Nivel 4: arquitectura digital y etapa de potencia
