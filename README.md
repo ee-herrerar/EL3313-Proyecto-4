@@ -62,7 +62,7 @@ Hardware
 - Osciloscopio y multímetro para las pruebas experimentales.
 La etapa de potencia no es necesaria para ejecutar las simulaciones del PWM ni las pruebas digitales del controlador con las señales de conmutación deshabilitadas.
 
-###  arhivos clave
+###  archivos clave
 
 archivos-vivado/EL3313-P4.xpr: proyecto de integración del sistema.
 archivos-vivado/EL3313_P4_wrapper.xsa: plataforma de hardware para Vitis.
