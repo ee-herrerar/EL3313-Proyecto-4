@@ -143,7 +143,7 @@ La arquitectura permite desarrollar y verificar los módulos individualmente y l
 
 **Etapa 4: AXI Timer (Periférico de temporización)**
 
-- **Objetivo**: Generar interrupciones periódicas (cada 1 ms) para iniciar el ciclo de control.
+- **Objetivo**: Generar interrupciones periódicas (cada 25 us) para iniciar el ciclo de control.
 - **Entrada**: Reloj.
 - **Salida**: Interrupción al procesador.
 
@@ -167,28 +167,175 @@ La arquitectura permite desarrollar y verificar los módulos individualmente y l
 **Secuencia del sistema conjunto**: El lazo se ejecuta así: el Timer interrumpe al procesador; el procesador lee la corriente del XADC, calcula la ley PR, y escribe el nuevo ciclo de trabajo en el PWM. El PWM actualiza las compuertas del puente H, modificando la corriente en la carga, la cual es sensada y vuelta a digitalizar.
 
 
-##### 3.3.1.4. Nivel 4: arquitectura digital y etapa de potencia
+##### 3.3.1.4. Nivel 4: detalle de módulos FPGA e interfaces de potencia
 
-![Diagrama general del sistema, nivel 4](figuras/DN4.svg)
+![Diagrama general del sistema, nivel 4](figuras/DN4.jpg)
 
-**Etapa 1: Bloque de control digital y elementos externos**
+El nivel 4 detalla los módulos FPGA del Block Design y sus relaciones. La etapa de potencia se considera externa: aquí se describe únicamente la señal analógica que llega del sensor de corriente al XADC y las señales PWM que van a los drivers del inversor y a la carga RL.
 
-DN4 desglosa el bloque de control digital y muestra su relación con los elementos externos.
+**MicroBlaze V y firmware del controlador PR**
 
-**Etapa 2: Comunicación y actuación**
+- **a) Nombre del módulo**: MicroBlaze V y aplicación de control en C.
+- **b) Diagrama modular**:
 
-- MicroBlaze V accede a la memoria y a los periféricos por sus buses correspondientes.
-- AXI UART Lite comunica el sistema con la computadora.
-- El PWM proporcionará las señales de actuación.
-- La medición de corriente se plantea mediante el XADC.
+  ```mermaid
+  flowchart LR
+      TIMER["AXI Timer e interrupciones"] --> MB["MicroBlaze V<br/>control PR"]
+      XADC["XADC"] -->|medición| MB
+      GPIO["AXI GPIO"] -->|botones| MB
+      UART["AXI UART Lite"] <-->|comandos y datos| MB
+      MB <-->|ILMB / DLMB| BRAM["Memoria local"]
+      MB -->|referencia de control| PWM["PWM personalizado"]
+  ```
 
-**Etapa 3: Estado de la arquitectura**
+- **c) Objetivo**: Ejecutar el controlador PR y coordinar la lectura de la corriente, la referencia y los periféricos.
+- **d) Entradas**: Reloj y reset del sistema, interrupción del temporizador, medición del XADC, botones leídos por GPIO y comandos recibidos por UART.
+- **e) Salidas**: Escrituras de la referencia al PWM y datos de estado o medición enviados por UART.
+- **f) Relación con otros módulos**: Usa la memoria local para código y datos; accede a los periféricos por AXI4-Lite; recibe la medición del XADC y los mandos por GPIO/UART; entrega al PWM el resultado del controlador.
+- **g) Funcionamiento**: En la interrupción periódica, el firmware obtiene la corriente medida, calcula el error respecto de la referencia sinusoidal, actualiza el controlador PR y escribe el resultado en el PWM. También detiene el PWM si detecta una corriente fuera del límite configurado.
+- **h) Diseño**: El controlador y las rutinas de periféricos están implementados en C para MicroBlaze V a 100 MHz. El PR se calcula en punto fijo y la referencia sinusoidal se obtiene de una tabla preparada por el programa. La implementación está en [main.c](../../software/main.c).
 
-La figura representa la arquitectura funcional propuesta, no todas las conexiones ni el estado de integración actual en Vivado. En el Block Design disponible están MicroBlaze V, la memoria, AXI Timer, AXI Interrupt Controller, XADC y AXI UART Lite; el AXI GPIO y el periférico PWM personalizado aún no aparecen integrados allí. Tampoco se muestra en DN4 el controlador de interrupciones ni se ha establecido en el Block Design la conexión de `pwm_trigger_o` al disparo del XADC.
+**Memoria local BRAM**
+
+- **a) Nombre del módulo**: Memoria local BRAM.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      MB["MicroBlaze V"] <-->|ILMB: instrucciones<br/>DLMB: datos| BRAM["Memoria local BRAM"]
+  ```
+
+- **c) Objetivo**: Almacenar localmente el programa y sus datos para el procesador.
+- **d) Entradas**: Solicitudes de lectura y escritura por los buses ILMB y DLMB.
+- **e) Salidas**: Instrucciones y datos leídos por MicroBlaze V.
+- **f) Relación con otros módulos**: Se conecta directamente a los puertos de memoria de instrucciones y datos de MicroBlaze V mediante el controlador de memoria local.
+- **g) Funcionamiento**: El procesador consulta y actualiza la memoria local durante la ejecución del firmware.
+- **h) Diseño**: La memoria del Block Design es BRAM local de 32 KB, conectada mediante los controladores LMB.
+
+**Interconexión AXI4-Lite**
+
+- **a) Nombre del módulo**: Interconexión de periféricos AXI4-Lite.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      MB["MicroBlaze V"] <-->|AXI4-Lite| BUS["Interconexión AXI"]
+      BUS <--> INTC["AXI Interrupt Controller"]
+      BUS <--> TIMER["AXI Timer"]
+      BUS <--> UART["AXI UART Lite"]
+      BUS <--> XADC["XADC"]
+      BUS <--> PWM["PWM personalizado"]
+      BUS <--> GPIO["AXI GPIO"]
+  ```
+
+- **c) Objetivo**: Enrutar las lecturas y escrituras del procesador hacia los periféricos del sistema.
+- **d) Entradas**: Transacciones de lectura y escritura iniciadas por MicroBlaze V.
+- **e) Salidas**: Transacciones dirigidas al periférico seleccionado y sus respuestas al procesador.
+- **f) Relación con otros módulos**: El interconector conecta MicroBlaze V con el AXI Interrupt Controller, AXI Timer, AXI UART Lite, XADC, PWM personalizado y AXI GPIO. La ruta de memoria de instrucciones pasa además por el SmartConnect y el controlador BRAM.
+- **g) Funcionamiento**: El procesador selecciona un periférico mediante su dirección y ejecuta accesos a sus registros para leer muestras o estados, o configurar el temporizador, PWM y otros periféricos.
+- **h) Diseño**: El Block Design usa interconexiones AXI para enlazar el procesador, los periféricos y el controlador de BRAM. El PWM implementa su interfaz AXI4-Lite como IP personalizado.
+
+**AXI Timer y control de interrupciones**
+
+- **a) Nombre del módulo**: AXI Timer, concatenador de interrupciones y AXI Interrupt Controller.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      TIMER["AXI Timer"] -->|interrupción| CONCAT["Concatenador"]
+      UART["AXI UART Lite"] -->|interrupción| CONCAT
+      XADC["XADC"] -->|interrupción| CONCAT
+      CONCAT --> INTC["AXI Interrupt Controller"]
+      INTC -->|interrupción| MB["MicroBlaze V"]
+  ```
+
+- **c) Objetivo**: Generar el evento periódico del control y encaminar las interrupciones de los periféricos al procesador.
+- **d) Entradas**: Reloj de 100 MHz, configuración del temporizador por AXI4-Lite e interrupciones de Timer, UART y XADC.
+- **e) Salidas**: Interrupción del temporizador y señal de interrupción hacia MicroBlaze V.
+- **f) Relación con otros módulos**: El temporizador, UART y XADC se conectan al concatenador; este entrega sus eventos al AXI Interrupt Controller, que notifica al procesador.
+- **g) Funcionamiento**: El Timer cuenta en modo descendente y se recarga automáticamente. El firmware configura el reinicio en 2499 ciclos del reloj de 100 MHz, equivalente a 25 us entre interrupciones, para ejecutar la rutina periódica del controlador.
+- **h) Diseño**: AXI Timer y AXI Interrupt Controller son IP de Vivado. El firmware instala el manejador del Timer y configura el temporizador en modo de interrupción y recarga automática.
+
+**PWM personalizado**
+
+- **a) Nombre del módulo**: Periférico PWM con interfaz AXI4-Lite.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      MB["MicroBlaze V"] -->|configuración y referencia| REG["Registros AXI"]
+      REG --> MOD["Modulador PWM"]
+      MOD --> DT["Control de tiempo muerto"]
+      DT --> GATE["Señales de compuerta"]
+      GATE --> DRV["Drivers externos"]
+      DRV --> INV["Inversor y carga RL"]
+      MOD -->|pwm_trigger_o| XADC["XADC"]
+  ```
+
+- **c) Objetivo**: Generar las señales de actuación del inversor a partir de la referencia escrita por el controlador.
+- **d) Entradas**: Reloj, reset, referencia y configuración por AXI4-Lite, y entrada de falla.
+- **e) Salidas**: Cuatro señales de compuerta para los drivers y una señal de disparo de conversión para el XADC.
+- **f) Relación con otros módulos**: Recibe configuración y referencia del procesador por AXI4-Lite; entrega las señales de compuerta a la interfaz de drivers/inversor y conecta `pwm_trigger_o` con `convst_in` del XADC. En el Block Design, `fault_i` está conectado a una constante cero.
+- **g) Funcionamiento**: Al habilitarse, genera la modulación y aplica tiempo muerto a las señales de las dos ramas del puente. El firmware configura la frecuencia seleccionada y el tiempo muerto; la protección de corriente del programa deshabilita el PWM cuando detecta una sobrecorriente.
+- **h) Diseño**: El IP está implementado en SystemVerilog. Incluye registros de control, cálculo de comparación para la modulación y dos módulos `deadtime_leg`. El firmware del proyecto configura 40 kHz y un tiempo muerto de 500 ns. Ver [pwm_axi_lite.sv](../../ip_repo/pwm_axi_lite/pwm_axi_lite.sv).
+
+**XADC y adquisición de corriente**
+
+- **a) Nombre del módulo**: XADC Wizard y lectura de corriente desde el firmware.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      SENSOR["Salida acondicionada<br/>del sensor de corriente"] -->|VAUX6| XADC["XADC"]
+      PWM["PWM"] -->|convst_in| XADC
+      XADC -->|lectura por AXI4-Lite| MB["MicroBlaze V"]
+  ```
+
+- **c) Objetivo**: Convertir la señal analógica del sensor de corriente en una muestra que pueda leer el controlador.
+- **d) Entradas**: Señal analógica diferencial del sensor por VAUX6 y disparo de conversión desde `pwm_trigger_o`.
+- **e) Salidas**: Muestra digital accesible por AXI4-Lite y evento de interrupción conectado al controlador de interrupciones.
+- **f) Relación con otros módulos**: Recibe la señal del sensor externo; el PWM sincroniza la adquisición mediante `convst_in`; MicroBlaze V lee la muestra a través de AXI4-Lite.
+- **g) Funcionamiento**: El XADC convierte la señal cuando recibe el disparo. El firmware obtiene el código de conversión, calibra el offset y lo transforma a corriente para calcular el error del controlador.
+- **h) Diseño**: El XADC Wizard está configurado para VAUX6 en modo de conversión por evento. El firmware interpreta la medición según los parámetros definidos para un ACS712 de 5 A, con sensibilidad de 185 mV/A y calibración de offset. La interfaz de software está en [xadc.c](../../software/xadc.c).
+
+**AXI GPIO**
+
+- **a) Nombre del módulo**: AXI GPIO para botones.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      BTN["Botones de la placa"] --> GPIO["AXI GPIO"]
+      GPIO <-->|lectura por AXI4-Lite| MB["MicroBlaze V"]
+  ```
+
+- **c) Objetivo**: Leer los mandos físicos usados por la aplicación.
+- **d) Entradas**: Estado de los botones de la placa.
+- **e) Salidas**: Estado de los botones disponible para lectura del procesador.
+- **f) Relación con otros módulos**: El AXI GPIO transmite el estado leído a MicroBlaze V mediante AXI4-Lite.
+- **g) Funcionamiento**: El firmware configura la dirección del GPIO como entrada y consulta los botones para atender las acciones de la aplicación.
+- **h) Diseño**: Se usa el IP AXI GPIO de Vivado configurado para botones; las rutinas de acceso están en [gpio.c](../../software/gpio.c).
+
+**AXI UART Lite**
+
+- **a) Nombre del módulo**: AXI UART Lite.
+- **b) Diagrama modular**:
+
+  ```mermaid
+  flowchart LR
+      PC["PC / terminal"] <-->|USB-UART| UART["AXI UART Lite"]
+      UART <-->|AXI4-Lite| MB["MicroBlaze V"]
+  ```
+
+- **c) Objetivo**: Permitir la interacción con el sistema y la transmisión de datos hacia la computadora.
+- **d) Entradas**: Comandos seriales desde la PC y transacciones de configuración por AXI4-Lite.
+- **e) Salidas**: Datos de estado y medición hacia la PC; interrupción UART hacia el controlador de interrupciones.
+- **f) Relación con otros módulos**: Se comunica con la PC por la interfaz USB-UART de la placa y con MicroBlaze V por AXI4-Lite.
+- **g) Funcionamiento**: La aplicación recibe comandos por UART y transmite mensajes de estado y datos del sistema.
+- **h) Diseño**: El IP AXI UART Lite del Block Design está configurado a 115200 baudios, ocho bits de datos y sin paridad.
 
 #### 3.3.2. Arquitectura general del sistema digital
-
-El siguiente diagrama resume la arquitectura digital propuesta [3] y las relaciones funcionales entre sus bloques. MicroBlaze V accede a la memoria local por los buses LMB y a los periféricos por AXI4-Lite; el controlador de interrupciones permite atender los eventos de los periféricos; el PWM generará las señales de actuación y se propone usar su disparo para sincronizar la adquisición; la UART enlaza el sistema con la computadora. La presencia de un bloque en esta arquitectura propuesta no implica que ya esté integrado en el Block Design actual.
+A partir de MicroBlaze V se accede a la memoria local por los buses LMB y a los periféricos por AXI4-Lite. El controlador de interrupciones permite atender los eventos de los periféricos. El PWM genera las señales de actuación y su disparo está conectado para sincronizar la adquisición. La UART enlaza el sistema con la computadora. El Block Design del repositorio incluye MicroBlaze V, la memoria, AXI Timer, AXI Interrupt Controller, XADC, AXI UART Lite, AXI GPIO y el PWM personalizado.
 
 ```mermaid
 flowchart TD
@@ -222,19 +369,19 @@ flowchart TD
 
 #### 3.3.3. Interconexión y temporización del AXI Timer
 
-El sistema utiliza un reloj de 100 MHz para el procesador MicroBlaze V y sus periféricos. La temporización periódica se implementa mediante el AXI Timer, configurado con un valor de recarga de 99999 ciclos, equivalente a un período nominal de 1 ms.
+El sistema utiliza un reloj de 100 MHz para el procesador MicroBlaze V y sus periféricos. La temporización periódica se implementa mediante el AXI Timer, configurado por el firmware con un valor de recarga de 2499 ciclos, equivalente a un período nominal de 25 us.
 
-Por otra parte, el periférico PWM contempla tres frecuencias de conmutación configurables:
+Por otra parte, el periférico PWM permite seleccionar tres frecuencias de conmutación:
 
 | Frecuencia PWM | Período |
 |---|---|
 | 10 kHz | 100 µs |
 | 12,5 kHz | 80 µs |
-| 20 kHz | 50 µs |
+| 40 kHz | 25 µs |
 
 El AXI Timer y el PWM cumplen funciones diferentes. El primero genera interrupciones periódicas para el software, mientras que el segundo genera las señales de modulación mediante lógica dedicada.
 
-El diseño contempla utilizar la señal `pwm_trigger_o` para sincronizar la adquisición del XADC con la modulación PWM. Esta sincronización permanece pendiente de integración y verificación.
+La señal `pwm_trigger_o` está conectada en el Block Design a `convst_in` del XADC para sincronizar la adquisición con la modulación PWM. Esta descripción indica la conexión configurada, no el resultado de una prueba funcional del lazo completo.
 
 #### 3.3.4. Diagrama interno del PWM personalizado
 
